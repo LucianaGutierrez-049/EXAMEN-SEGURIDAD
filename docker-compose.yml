@@ -1,0 +1,129 @@
+services:
+
+  consul:
+    image: hashicorp/consul:latest
+    container_name: consul
+    ports:
+      - "8500:8500"
+    command: agent -dev -client=0.0.0.0
+
+  mysql-local:
+    image: mysql:8.0
+    container_name: mysql-local
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql123
+      MYSQL_DATABASE: reservas_hotel
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pmysql123"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  ms-hotel:
+    build: ./ms.hotel
+    container_name: ms-hotel
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      mysql-local:
+        condition: service_healthy
+      consul:
+        condition: service_started
+
+  ms-categoria:
+    build: ./ms.categoria
+    container_name: ms-categoria
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      mysql-local:
+        condition: service_healthy
+      consul:
+        condition: service_started
+
+  ms-auth:
+    build: ./ms.auth
+    container_name: ms-auth
+    restart: on-failure
+    ports:
+      - "8084:8084"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      mysql-local:
+        condition: service_healthy
+      consul:
+        condition: service_started
+
+  ms-habitacion:
+    build: ./ms.habitacion
+    container_name: ms-habitacion
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      mysql-local:
+        condition: service_healthy
+      ms-hotel:
+        condition: service_started
+      ms-categoria:
+        condition: service_started
+      consul:
+        condition: service_started
+
+  api-gateway:
+    build: ./api.gateway
+    container_name: api-gateway
+    restart: on-failure
+    ports:
+      - "8030:8030"
+    depends_on:
+      - consul
+      - ms-hotel
+      - ms-categoria
+      - ms-auth
+      - ms-habitacion
+
+  consul-registrator:
+    image: curlimages/curl:latest
+    container_name: consul-registrator
+    depends_on:
+      - consul
+      - ms-hotel
+      - ms-categoria
+      - ms-auth
+      - ms-habitacion
+    entrypoint: >
+      sh -c "
+      sleep 40 &&
+
+      curl -X PUT http://consul:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"ms-hotel\",\"ID\":\"ms-hotel-1\",\"Address\":\"ms-hotel\",\"Port\":8080,\"Check\":{\"HTTP\":\"http://ms-hotel:8080/q/health\",\"Interval\":\"10s\"}}' &&
+
+      curl -X PUT http://consul:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"ms-categoria\",\"ID\":\"ms-categoria-1\",\"Address\":\"ms-categoria\",\"Port\":8082,\"Check\":{\"HTTP\":\"http://ms-categoria:8082/q/health\",\"Interval\":\"10s\"}}' &&
+
+      curl -X PUT http://consul:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"ms-auth\",\"ID\":\"ms-auth-1\",\"Address\":\"ms-auth\",\"Port\":8084,\"Check\":{\"HTTP\":\"http://ms-auth:8084/q/health\",\"Interval\":\"10s\"}}' &&
+
+      curl -X PUT http://consul:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"ms-habitacion\",\"ID\":\"ms-habitacion-1\",\"Address\":\"ms-habitacion\",\"Port\":8083,\"Check\":{\"HTTP\":\"http://ms-habitacion:8083/q/health\",\"Interval\":\"10s\"}}' &&
+
+      echo 'Servicios registrados en Consul correctamente'
+      "

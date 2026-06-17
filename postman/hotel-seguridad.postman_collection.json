@@ -1,0 +1,356 @@
+{
+  "info": {
+    "_postman_id": "6d631274-0843-4ce6-8456-4576f9842370",
+    "name": "Sistema Hotel con Seguridad - MySQL",
+    "description": "Coleccion lista para ejecutar en orden: login, catalogos y CRUD completo de habitaciones por API Gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8030",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "habitacionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "habitacionNumero",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });",
+          "const baseUrl = pm.collectionVariables.get('baseUrl') || 'http://localhost:8030';",
+          "pm.collectionVariables.set('baseUrl', baseUrl);",
+          "const isLogin = pm.info.requestName.includes('Login admin');",
+          "if (!isLogin && !pm.collectionVariables.get('token')) {",
+          "  pm.sendRequest({",
+          "    url: baseUrl + '/api/auth/login',",
+          "    method: 'POST',",
+          "    header: { 'Content-Type': 'application/json' },",
+          "    body: {",
+          "      mode: 'raw',",
+          "      raw: JSON.stringify({ username: 'admin', password: 'admin123' })",
+          "    }",
+          "  }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      pm.collectionVariables.set('token', res.json().token);",
+          "    }",
+          "  });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Seguridad",
+      "item": [
+        {
+          "name": "Login admin - guarda token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('token', data.token);",
+                  "pm.test('Token guardado automaticamente', function () {",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('Rol admin', function () {",
+                  "  pm.expect(data.rol).to.eql('ROLE_ADMIN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Catalogos solo listar",
+      "item": [
+        {
+          "name": "Listar hoteles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hoteles OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/hoteles"
+          }
+        },
+        {
+          "name": "Buscar hotel 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hotel 1 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().idhotel).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/hoteles/1"
+          }
+        },
+        {
+          "name": "Listar categorias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Categorias OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/categorias"
+          }
+        },
+        {
+          "name": "Buscar categoria 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Categoria 2 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().idcategoria).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/categorias/2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Habitaciones CRUD",
+      "item": [
+        {
+          "name": "Listar habitaciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Listar habitaciones OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/habitaciones"
+          }
+        },
+        {
+          "name": "Crear habitacion - guarda habitacionId",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('habitacionNumero', 'P' + Date.now().toString().slice(-8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Crear habitacion OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('habitacionId', data.idhabitacion);",
+                  "pm.test('habitacionId guardado automaticamente', function () {",
+                  "  pm.expect(data.idhabitacion).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idhotel\": 1,\n  \"idcategoria\": 2,\n  \"numero\": \"{{habitacionNumero}}\",\n  \"piso\": 9,\n  \"capacidad\": 2,\n  \"precioNoche\": 260.00,\n  \"estado\": \"DISPONIBLE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/habitaciones"
+          }
+        },
+        {
+          "name": "Buscar habitacion creada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Buscar habitacion creada OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().idhabitacion).to.eql(Number(pm.collectionVariables.get('habitacionId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/habitaciones/{{habitacionId}}"
+          }
+        },
+        {
+          "name": "Actualizar habitacion creada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Actualizar habitacion OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().capacidad).to.eql(3);",
+                  "  pm.expect(pm.response.json().precioNoche).to.eql(280.0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idhotel\": 1,\n  \"idcategoria\": 2,\n  \"numero\": \"{{habitacionNumero}}\",\n  \"piso\": 9,\n  \"capacidad\": 3,\n  \"precioNoche\": 280.00,\n  \"estado\": \"DISPONIBLE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/habitaciones/{{habitacionId}}"
+          }
+        },
+        {
+          "name": "Eliminar habitacion creada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eliminar habitacion OK', function () {",
+                  "  pm.expect([200, 204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/habitaciones/{{habitacionId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
